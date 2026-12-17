@@ -31,6 +31,8 @@ SKIP_TASKS: dict[str, str] = {
         "Temporarily skipped because the soft-lift camera environment can crash the test process."
     ),
 }
+if "AGILE_ONE_SN_MENAGERIE_PATH" not in os.environ:
+    SKIP_TASKS["Isaac-Velocity-Flat-AgileOneSN-Robust"] = "The Agile One SN asset needs AGILE_ONE_SN_MENAGERIE_PATH."
 
 SINGLE_ENVIRONMENT_TASKS = (
     "Isaac-Cartpole",
