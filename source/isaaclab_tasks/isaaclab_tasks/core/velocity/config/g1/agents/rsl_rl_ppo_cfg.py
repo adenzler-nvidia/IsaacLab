@@ -104,6 +104,11 @@ class G1Flat29DofPPORunnerCfg(RslRlOnPolicyRunnerCfg):
 
 
 @configclass
+class G1Flat29DofRobustPPORunnerCfg(G1Flat29DofPPORunnerCfg):
+    experiment_name = "g1_flat_29dof_robust"
+
+
+@configclass
 class G1RoughTeacherPPORunnerCfg(RslRlOnPolicyRunnerCfg):
     seed = 42
     num_steps_per_env = 24
