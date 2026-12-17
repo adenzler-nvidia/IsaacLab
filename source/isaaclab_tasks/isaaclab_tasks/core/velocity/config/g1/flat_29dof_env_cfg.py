@@ -120,6 +120,40 @@ G1_29DOF_CFG = ArticulationCfg(
 )
 """Unitree G1 with 29 joints, no hands, and the simplified colliders: boxes for the soles, convex hulls elsewhere."""
 
+G1_29DOF_JOINT_NAMES = [
+    "left_hip_pitch_joint",
+    "left_hip_roll_joint",
+    "left_hip_yaw_joint",
+    "left_knee_joint",
+    "left_ankle_pitch_joint",
+    "left_ankle_roll_joint",
+    "right_hip_pitch_joint",
+    "right_hip_roll_joint",
+    "right_hip_yaw_joint",
+    "right_knee_joint",
+    "right_ankle_pitch_joint",
+    "right_ankle_roll_joint",
+    "waist_yaw_joint",
+    "waist_roll_joint",
+    "waist_pitch_joint",
+    "left_shoulder_pitch_joint",
+    "left_shoulder_roll_joint",
+    "left_shoulder_yaw_joint",
+    "left_elbow_joint",
+    "left_wrist_roll_joint",
+    "left_wrist_pitch_joint",
+    "left_wrist_yaw_joint",
+    "right_shoulder_pitch_joint",
+    "right_shoulder_roll_joint",
+    "right_shoulder_yaw_joint",
+    "right_elbow_joint",
+    "right_wrist_roll_joint",
+    "right_wrist_pitch_joint",
+    "right_wrist_yaw_joint",
+]
+"""Joint order of the Unitree SDK, which the joint observations and actions follow on every physics backend."""
+
+_JOINTS = SceneEntityCfg("robot", joint_names=G1_29DOF_JOINT_NAMES, preserve_order=True)
 _FEET = ".*_ankle_roll_link"
 
 COMMAND_LIMITS = mdp.UniformVelocityCommandCfg.Ranges(
@@ -159,7 +193,9 @@ class G1Flat29DofCommandsCfg:
 class G1Flat29DofActionsCfg:
     """Joint position targets around the default pose."""
 
-    joint_pos = mdp.JointPositionActionCfg(asset_name="robot", joint_names=[".*"], scale=0.25, use_default_offset=True)
+    joint_pos = mdp.JointPositionActionCfg(
+        asset_name="robot", joint_names=G1_29DOF_JOINT_NAMES, preserve_order=True, scale=0.25, use_default_offset=True
+    )
 
 
 @configclass
@@ -173,8 +209,12 @@ class G1Flat29DofObservationsCfg:
         base_ang_vel = ObsTerm(func=mdp.base_ang_vel, scale=0.2, noise=Unoise(n_min=-0.2, n_max=0.2))
         projected_gravity = ObsTerm(func=mdp.projected_gravity, noise=Unoise(n_min=-0.05, n_max=0.05))
         velocity_commands = ObsTerm(func=mdp.generated_commands, params={"command_name": "base_velocity"})
-        joint_pos_rel = ObsTerm(func=mdp.joint_pos_rel, noise=Unoise(n_min=-0.01, n_max=0.01))
-        joint_vel_rel = ObsTerm(func=mdp.joint_vel_rel, scale=0.05, noise=Unoise(n_min=-1.5, n_max=1.5))
+        joint_pos_rel = ObsTerm(
+            func=mdp.joint_pos_rel, params={"asset_cfg": _JOINTS}, noise=Unoise(n_min=-0.01, n_max=0.01)
+        )
+        joint_vel_rel = ObsTerm(
+            func=mdp.joint_vel_rel, params={"asset_cfg": _JOINTS}, scale=0.05, noise=Unoise(n_min=-1.5, n_max=1.5)
+        )
         last_action = ObsTerm(func=mdp.last_action)
 
         history_length = 5
@@ -189,8 +229,8 @@ class G1Flat29DofObservationsCfg:
         base_ang_vel = ObsTerm(func=mdp.base_ang_vel, scale=0.2)
         projected_gravity = ObsTerm(func=mdp.projected_gravity)
         velocity_commands = ObsTerm(func=mdp.generated_commands, params={"command_name": "base_velocity"})
-        joint_pos_rel = ObsTerm(func=mdp.joint_pos_rel)
-        joint_vel_rel = ObsTerm(func=mdp.joint_vel_rel, scale=0.05)
+        joint_pos_rel = ObsTerm(func=mdp.joint_pos_rel, params={"asset_cfg": _JOINTS})
+        joint_vel_rel = ObsTerm(func=mdp.joint_vel_rel, params={"asset_cfg": _JOINTS}, scale=0.05)
         last_action = ObsTerm(func=mdp.last_action)
 
         history_length = 5
