@@ -50,3 +50,36 @@ def terrain_levels_vel(
     terrain.update_env_origins(env_ids, move_up, move_down)
     # return the mean terrain level
     return torch.mean(terrain.terrain_levels.float())
+
+
+def lin_vel_cmd_levels(
+    env: ManagerBasedRLEnv,
+    env_ids: Sequence[int],
+    lin_vel_x_limit: tuple[float, float],
+    lin_vel_y_limit: tuple[float, float],
+    reward_term_name: str = "track_lin_vel_xy",
+    command_name: str = "base_velocity",
+) -> float:
+    """Widen the linear velocity command ranges while the robot tracks them well.
+
+    Once per episode length, if the mean episodic reward per second of ``reward_term_name`` over the
+    reset environments exceeds 80% of its weight, both bounds of the x and y command ranges move
+    outward by 0.1 m/s, clamped to ``lin_vel_x_limit`` and ``lin_vel_y_limit`` [m/s].
+
+    Returns:
+        The upper bound of the x command range [m/s].
+    """
+    ranges = env.command_manager.get_term(command_name).cfg.ranges
+    if env.common_step_counter % env.max_episode_length == 0:
+        weight = env.reward_manager.get_term_cfg(reward_term_name).weight
+        episode_sum = env.reward_manager._episode_sums[reward_term_name][env_ids]
+        if torch.mean(episode_sum).item() / env.max_episode_length_s > 0.8 * weight:
+            ranges.lin_vel_x = (
+                max(ranges.lin_vel_x[0] - 0.1, lin_vel_x_limit[0]),
+                min(ranges.lin_vel_x[1] + 0.1, lin_vel_x_limit[1]),
+            )
+            ranges.lin_vel_y = (
+                max(ranges.lin_vel_y[0] - 0.1, lin_vel_y_limit[0]),
+                min(ranges.lin_vel_y[1] + 0.1, lin_vel_y_limit[1]),
+            )
+    return ranges.lin_vel_x[1]

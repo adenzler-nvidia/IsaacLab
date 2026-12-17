@@ -4,13 +4,17 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 __all__ = [
+    "energy",
     "feet_air_time",
     "feet_air_time_positive_biped",
     "feet_air_time_variance",
     "feet_flight",
+    "feet_gait",
     "feet_lateral_distance_l2",
     "feet_slide",
     "feet_support_edge_distance",
+    "foot_clearance_reward",
+    "lin_vel_cmd_levels",
     "stance_knee_flexion_l2",
     "stand_still_joint_deviation_l1",
     "terrain_levels_vel",
@@ -20,15 +24,18 @@ __all__ = [
     "walking_yaw_momentum_l2",
 ]
 
-from .curriculums import terrain_levels_vel
+from .curriculums import lin_vel_cmd_levels, terrain_levels_vel
 from .rewards import (
+    energy,
     feet_air_time,
     feet_air_time_positive_biped,
     feet_air_time_variance,
     feet_flight,
+    feet_gait,
     feet_lateral_distance_l2,
     feet_slide,
     feet_support_edge_distance,
+    foot_clearance_reward,
     stance_knee_flexion_l2,
     stand_still_joint_deviation_l1,
     track_ang_vel_z_world_exp,

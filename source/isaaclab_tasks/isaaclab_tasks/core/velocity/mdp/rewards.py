@@ -157,6 +157,47 @@ def feet_slide(
     return torch.sum(body_vel.norm(dim=-1) * contacts, dim=1)
 
 
+def feet_gait(
+    env: ManagerBasedRLEnv,
+    period: float,
+    offset: list[float],
+    sensor_cfg: SceneEntityCfg,
+    threshold: float = 0.5,
+    command_name: str | None = None,
+) -> torch.Tensor:
+    """Reward feet whose contact state matches a periodic gait clock.
+
+    Each foot's phase is the episode time modulo ``period`` [s], shifted by its entry in ``offset``
+    (a fraction of the period); the foot should be in stance while its phase is below ``threshold``.
+    The reward counts the feet that match. With ``command_name``, it is zero for commands whose
+    norm is at most 0.1.
+    """
+    contact_sensor: ContactSensor = env.scene.sensors[sensor_cfg.name]
+    in_contact = contact_sensor.data.current_contact_time.torch[:, sensor_cfg.body_ids] > 0.0
+    global_phase = (env.episode_length_buf * env.step_dt % period / period).unsqueeze(1)
+    leg_phase = (global_phase + torch.tensor(offset, device=env.device)) % 1.0
+    reward = torch.sum(~((leg_phase < threshold) ^ in_contact), dim=1).float()
+    if command_name is not None:
+        reward *= torch.linalg.norm(env.command_manager.get_command(command_name), dim=1) > 0.1
+    return reward
+
+
+def foot_clearance_reward(
+    env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg, target_height: float, std: float, tanh_mult: float
+) -> torch.Tensor:
+    """Reward swinging feet for reaching ``target_height`` [m] above the world origin.
+
+    The height error of each foot is weighted by the tanh of its horizontal speed, so feet in
+    stance do not count.
+    """
+    asset: Articulation = env.scene[asset_cfg.name]
+    foot_z_target_error = torch.square(asset.data.body_pos_w.torch[:, asset_cfg.body_ids, 2] - target_height)
+    foot_velocity_tanh = torch.tanh(
+        tanh_mult * torch.linalg.norm(asset.data.body_lin_vel_w.torch[:, asset_cfg.body_ids, :2], dim=2)
+    )
+    return torch.exp(-torch.sum(foot_z_target_error * foot_velocity_tanh, dim=1) / std)
+
+
 def track_lin_vel_xy_yaw_frame_exp(
     env: ManagerBasedRLEnv, std: float, command_name: str, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")
 ) -> torch.Tensor:
@@ -190,6 +231,14 @@ def stand_still_joint_deviation_l1(
     command = env.command_manager.get_command(command_name)
     # Penalize motion when command is nearly zero.
     return mdp.joint_deviation_l1(env, asset_cfg) * (torch.linalg.norm(command[:, :2], dim=1) < command_threshold)
+
+
+def energy(env: ManagerBasedRLEnv, asset_cfg: SceneEntityCfg = SceneEntityCfg("robot")) -> torch.Tensor:
+    """Penalize the mechanical power of the joints, the sum of ``|joint velocity * applied effort|``."""
+    asset: Articulation = env.scene[asset_cfg.name]
+    joint_vel = asset.data.joint_vel.torch[:, asset_cfg.joint_ids]
+    effort = asset.actuators.applied_effort.torch[:, asset_cfg.joint_ids]
+    return torch.sum(torch.abs(joint_vel * effort), dim=1)
 
 
 def sole_edge_distances(sole_points, mesh, height_tolerance=0.04, max_distance=0.25):
